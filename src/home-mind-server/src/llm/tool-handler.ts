@@ -125,6 +125,25 @@ export function truncateHistory(
   return sampled;
 }
 
+/** Service data arrives as a JSON string; an object is accepted too, since some models send one anyway. */
+export function parseServiceData(data: unknown): Record<string, unknown> | undefined {
+  if (data === undefined || data === null || data === "") return undefined;
+  let parsed: unknown = data;
+  if (typeof data === "string") {
+    try {
+      parsed = JSON.parse(data);
+    } catch {
+      parsed = undefined;
+    }
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error(
+      `"data" must be a JSON object, e.g. {"brightness": 128}, but was: ${String(data)}. Nothing was called.`
+    );
+  }
+  return parsed as Record<string, unknown>;
+}
+
 export async function handleToolCall(
   ha: HomeAssistantClient,
   toolName: string,
@@ -155,7 +174,7 @@ export async function handleToolCall(
           input.domain as string,
           input.service as string,
           input.entity_id as string | undefined,
-          input.data as Record<string, unknown> | undefined
+          parseServiceData(input.data)
         );
         break;
 

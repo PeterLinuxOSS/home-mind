@@ -85,4 +85,13 @@ describe("toOpenAITools", () => {
     expect(fn.parameters).toHaveProperty("required");
     expect(fn.parameters.required).toEqual(["domain", "service"]);
   });
+
+  // Gemini answers {} for every object parameter that declares no properties.
+  it("no tool has an object parameter without declared properties", () => {
+    for (const tool of TOOL_DEFINITIONS) {
+      for (const [name, prop] of Object.entries(tool.parameters.properties as Record<string, any>)) {
+        expect(prop.type === "object" && !prop.properties, `${tool.name}.${name}`).toBe(false);
+      }
+    }
+  });
 });

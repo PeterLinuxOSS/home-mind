@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { handleToolCall, extractAndStoreFacts, filterExtractedFacts, normalizeTimestamp, truncateHistory, type ToolContext } from "./tool-handler.js";
+import { handleToolCall, parseServiceData, extractAndStoreFacts, filterExtractedFacts, normalizeTimestamp, truncateHistory, type ToolContext } from "./tool-handler.js";
 import { clearConversation } from "./forget-confirmations.js";
 import type { HomeAssistantClient } from "../ha/client.js";
 import { notExposedMessage } from "../ha/exposure.js";
@@ -55,6 +55,35 @@ describe("handleToolCall", () => {
 
     expect(ha.searchEntities).toHaveBeenCalledWith("bedroom");
     expect(result).toEqual([{ entity_id: "light.bed" }]);
+  });
+
+  it("unpacks service data sent as a JSON string", async () => {
+    await handleToolCall(ha, "call_service", {
+      domain: "script",
+      service: "turn_on",
+      entity_id: "script.close_blinds",
+      data: '{"variables": {"room": "Kitchen"}}',
+    });
+    expect(ha.callService).toHaveBeenCalledWith("script", "turn_on", "script.close_blinds", {
+      variables: { room: "Kitchen" },
+    });
+  });
+
+  it("reports unreadable service data instead of calling the service without it", async () => {
+    const result = await handleToolCall(ha, "call_service", {
+      domain: "light",
+      service: "turn_on",
+      data: "{brightness: 128",
+    });
+    expect(ha.callService).not.toHaveBeenCalled();
+    expect(JSON.stringify(result)).toContain("must be a JSON object");
+  });
+
+  it("accepts service data as an object, or none at all", () => {
+    expect(parseServiceData({ brightness: 128 })).toEqual({ brightness: 128 });
+    expect(parseServiceData(undefined)).toBeUndefined();
+    expect(parseServiceData("")).toBeUndefined();
+    expect(() => parseServiceData("[1]")).toThrow();
   });
 
   it("dispatches call_service to ha.callService", async () => {
