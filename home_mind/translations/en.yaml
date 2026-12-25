@@ -68,6 +68,12 @@ configuration:
       Makes the model call a tool on every turn and speak through a "reply"
       tool. Turn it on when the model says it did something it did not do,
       as Gemini Flash-Lite does. OpenAI and Gemini providers only.
+  guarded_entities:
+    name: Entities the user must name
+    description: >-
+      Entities the model may only act on when the user says one of the listed
+      words, e.g. "script.gate=gate,garage; lock.door=door". Words match the
+      start of a word and ignore accents. Use it for doors, gates and locks.
   custom_prompt:
     name: Custom prompt
     description: >-

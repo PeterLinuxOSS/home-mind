@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.21.0
+
+Server built from `gemini-9`.
+
+- Gemini lost every service field: brightness, colour, volume, blind position
+  and script fields always arrived empty. They now get through.
+- New `guarded_entities` option for doors, gates and locks: the model may only
+  use the listed entities when the user names them. A prompt rule alone did
+  not stop Gemini Flash-Lite from opening a garage on "I'm home.".
+
 ## 0.20.0
 
 Server built from `gemini-8`.
