@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEntityGuards } from "./llm/entity-guard.js";
 
 // Model used when LLM_MODEL is unset. Anthropic's stays the historical default
 // for every provider but Gemini, whose key cannot call a Claude model at all.
@@ -66,6 +67,20 @@ const ConfigSchema = z
       .string()
       .transform((v) => v === "true")
       .default("false"),
+
+    // Entities the model may only act on when the user names them, as
+    // "script.gate=gate,garage; lock.door=door".
+    guardedEntities: z
+      .string()
+      .optional()
+      .transform((v, ctx) => {
+        try {
+          return parseEntityGuards(v);
+        } catch (err) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: (err as Error).message });
+          return z.NEVER;
+        }
+      }),
 
     // Custom prompt
     customPrompt: z.string().optional(),
@@ -168,6 +183,7 @@ export function loadConfig(): Config {
     customPrompt: emptyToUndefined(process.env.CUSTOM_PROMPT),
     actionDoneReply: emptyToUndefined(process.env.ACTION_DONE_REPLY),
     requireToolCall: emptyToUndefined(process.env.REQUIRE_TOOL_CALL),
+    guardedEntities: emptyToUndefined(process.env.GUARDED_ENTITIES),
     deviceOverrides: emptyToUndefined(process.env.DEVICE_OVERRIDES),
     layoutDomains: emptyToUndefined(process.env.LAYOUT_DOMAINS),
     layoutFromExposed: emptyToUndefined(process.env.LAYOUT_FROM_EXPOSED),

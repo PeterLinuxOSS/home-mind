@@ -8,6 +8,7 @@ import { DeviceScanner } from "../ha/device-scanner.js";
 import { TopologyScanner } from "../ha/topology-scanner.js";
 import { buildSystemPromptText } from "./prompts.js";
 import { TOOL_DEFINITIONS, toOpenAITools } from "./tool-definitions.js";
+import { spokenContext } from "./entity-guard.js";
 import { handleToolCall, extractAndStoreFacts, type ToolContext } from "./tool-handler.js";
 import { withTokenCap, usesMaxCompletionTokens } from "./token-cap.js";
 import { withReasoningEffort } from "./reasoning-effort.js";
@@ -115,7 +116,7 @@ export class OpenAIChatEngine implements IChatEngine {
     // forget_memory writes forgetTargets back onto it, so a fresh object per
     // tool call would lose them.
     const turnId = randomUUID();
-    const toolCtx: ToolContext = { conversationId, turnId, userId, memory: this.memory };
+    const toolCtx: ToolContext = { conversationId, turnId, userId, memory: this.memory, guards: this.config.guardedEntities, said: message };
     const toolsUsed: string[] = [];
 
     // 1. Load user's memory
@@ -147,6 +148,7 @@ export class OpenAIChatEngine implements IChatEngine {
 
     if (conversationId) {
       const history = await this.conversations.getConversationHistory(conversationId, 10);
+      toolCtx.said = spokenContext(message, history);
       for (const msg of history) {
         messages.push({ role: msg.role, content: msg.content });
       }

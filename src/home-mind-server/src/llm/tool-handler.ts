@@ -1,3 +1,4 @@
+import { guardRefusal, type EntityGuards } from "./entity-guard.js";
 import type { HomeAssistantClient, HistoryEntry } from "../ha/client.js";
 import type { IMemoryStore } from "../memory/interface.js";
 import type { IFactExtractor } from "./interface.js";
@@ -41,6 +42,9 @@ export interface ToolContext {
    * back, while anything else said in the same breath is still learned.
    */
   forgetTargets?: string[];
+  /** Entities that need to be named by the user, and what they said. */
+  guards?: EntityGuards;
+  said?: string;
 }
 
 /** Record a memory this turn's forget flow touched, so extraction won't re-learn it. */
@@ -169,14 +173,21 @@ export async function handleToolCall(
         result = await ha.searchEntities(input.query as string);
         break;
 
-      case "call_service":
-        result = await ha.callService(
-          input.domain as string,
-          input.service as string,
-          input.entity_id as string | undefined,
-          parseServiceData(input.data)
-        );
+      case "call_service": {
+        const domain = input.domain as string;
+        const service = input.service as string;
+        const entityId = input.entity_id as string | undefined;
+        const data = parseServiceData(input.data);
+        const refusal =
+          ctx?.guards &&
+          guardRefusal(ctx.guards, ctx.said ?? "", domain, service, {
+            ...data,
+            entity_id: [entityId, data?.entity_id].flat().filter(Boolean),
+          });
+        if (refusal) throw new Error(refusal);
+        result = await ha.callService(domain, service, entityId, data);
         break;
+      }
 
       case "get_history": {
         const startTime = normalizeTimestamp(input.start_time as string | undefined);
